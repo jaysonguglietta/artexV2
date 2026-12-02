@@ -47,5 +47,5 @@ if not valid:
 '
 printf 'ARTEX_WORKER_IMAGE=%s\nARTEX_DOCKER_GID=%s\n' "$worker_image" "$socket_gid" > .env.workers
 printf '%s\n' 'The dedicated worker bridge is retained outside Docker Compose; compose down will not remove it.'
-printf '%s\n' 'Review .secrets/worker-policy.json: add exact task-<ID> target CIDRs and keep every management/host network denied.'
+printf '%s\n' 'Keep every management/host network denied in .secrets/worker-policy.json. Public HTTPS assessments use graphical approval in Overview; add task CIDRs only for reviewed legacy tools.'
 printf '%s\n' 'Start with: docker compose --env-file .env --env-file .env.workers -f docker-compose.yml -f compose.workers.yml up --build -d'
