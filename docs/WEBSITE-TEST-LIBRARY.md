@@ -1,5 +1,7 @@
 # Ready-made website tests
 
+Public HTTPS assessments now support [graphical target approval, dedicated test accounts and enforced request limits](MANAGED-WEBSITE-CONTROLS.md). Complete approval in Overview before starting.
+
 Open **Tasks → New assessment → Website tests**, enter a website URL, and leave
 **Complete website assessment** selected for all nine groups. You can enter a
 custom HTTPS port such as `https://example.com:5001/`. The exact origin is the

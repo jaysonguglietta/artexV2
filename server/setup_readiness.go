@@ -25,11 +25,12 @@ func (s *Server) setupReadiness(w http.ResponseWriter, r *http.Request) {
 	}
 	state := "not_configured"
 	approved := false
+	var website *isolation.WebsiteStatus
 	if isolation.Configured() {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		var err error
-		approved, err = isolation.CheckPolicy(ctx, session)
+		approved, website, err = isolation.InspectPolicy(ctx, session)
 		if err != nil {
 			state = "unavailable"
 		} else {
@@ -37,5 +38,5 @@ func (s *Server) setupReadiness(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, map[string]any{"worker": state, "target_approved": approved})
+	writeJSON(w, 200, map[string]any{"worker": state, "target_approved": approved, "website": website})
 }

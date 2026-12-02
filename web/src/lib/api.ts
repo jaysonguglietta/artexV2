@@ -61,6 +61,7 @@ import type {
   LLMRetryOverride,
   LLMRetryPolicy,
   LLMTask,
+  ManagedWebsiteStatus,
   MCPServer,
   MCPTool,
   MissingSkill,
@@ -102,6 +103,7 @@ import type {
   TrafficResp,
   UpdateCheck,
   UsageStats,
+  WebsiteControlInput,
   WorkspaceFile,
   WorkspaceListing,
 } from "@/lib/types";
@@ -243,9 +245,16 @@ export const api = {
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
 
   setupReadiness: (task?: string) =>
-    get<{ worker: "connected" | "not_configured" | "unavailable"; target_approved: boolean }>(
-      `/setup/readiness${tq(task)}`,
-    ),
+    get<{
+      worker: "connected" | "not_configured" | "unavailable";
+      target_approved: boolean;
+      website?: ManagedWebsiteStatus | null;
+    }>(`/setup/readiness${tq(task)}`),
+
+  resolveWebsite: (id: string, target: string) =>
+    post<{ target: string; ips: string[] }>(`/tasks/${encodeURIComponent(id)}/website/resolve`, { target }),
+  websiteControl: (id: string, input: WebsiteControlInput) =>
+    post<{ website: ManagedWebsiteStatus; warning?: string }>(`/tasks/${encodeURIComponent(id)}/website`, input),
 
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean; setup_token_required?: boolean }>("/auth/status"),

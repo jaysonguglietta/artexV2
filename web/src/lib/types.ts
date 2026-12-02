@@ -1616,3 +1616,23 @@ export interface InterceptExecution {
   seq: number;
   items: Activity[];
 }
+
+export interface ManagedWebsiteStatus {
+  target: string;
+  ips: string[];
+  approved: boolean;
+  max_requests: number;
+  interval_ms: number;
+  used: number;
+  accounts: { id: string; name: string; kind: "basic" | "bearer" | "cookie" }[];
+}
+export interface WebsiteControlInput {
+  action: "approve" | "revoke" | "account_add" | "account_delete";
+  target?: string;
+  ips?: string[];
+  max_requests?: number;
+  interval_ms?: number;
+  authorized?: boolean;
+  account?: { name: string; kind: "basic" | "bearer" | "cookie"; username?: string; secret: string };
+  account_id?: string;
+}

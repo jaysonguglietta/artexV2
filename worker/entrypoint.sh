@@ -19,7 +19,15 @@ for resolver in $WORKER_DNS; do
  iptables -A OUTPUT -d "$resolver" -p udp --dport 53 -j ACCEPT
  iptables -A OUTPUT -d "$resolver" -p tcp --dport 53 -j ACCEPT
 done
-for cidr in $WORKER_ALLOW; do iptables -A OUTPUT -d "$cidr" -j ACCEPT; done
+for cidr in $WORKER_ALLOW; do
+ if [ "${WORKER_WEB_ONLY:-}" = 1 ]; then
+  case "${WORKER_WEB_PORT:-}" in ''|*[!0-9]*) echo 'invalid managed website port' >&2; exit 1;; esac
+  [ "$WORKER_WEB_PORT" -ge 1 ] && [ "$WORKER_WEB_PORT" -le 65535 ] || exit 1
+  iptables -A OUTPUT -d "$cidr" -p tcp --dport "$WORKER_WEB_PORT" -j ACCEPT
+ else
+  iptables -A OUTPUT -d "$cidr" -j ACCEPT
+ fi
+done
 IFS=$old_ifs
 unset WORKER_ALLOW WORKER_DENY WORKER_DNS
 exec /usr/local/bin/tool-worker supervise

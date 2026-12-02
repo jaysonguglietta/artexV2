@@ -5,40 +5,21 @@ choose an AI provider, confirm that you own the target or have permission, and
 choose **Save and review setup**. The assessment is saved **paused** with a
 15-minute budget. Saving does not call a model or run assessment tools.
 
-The starter checks HTTPS, response headers, cookie attributes, and at most five
-ordinary public links on the same host. It excludes exploitation, credential
-attacks, forms, uploads, broad scanning and third-party hosts. These instructions
-are model guidance, not a technical rate limiter or hostname firewall. The
-isolated worker's operator-controlled IP policy remains the network boundary.
+Choose a focused test pack or the complete limited assessment. The packs cover TLS, headers, cookies, public information disclosure and related low-volume checks. They exclude destructive exploitation, credential attacks, state-changing forms, uploads and third-party hosts.
 
 ## Setup and start
 
-The Overview shows whether the scanning service can be reached and whether it
-has a target policy for this assessment. **Check setup** refreshes both checks.
-It does not contact the target, launch a container, validate model billing, test
-DNS/TLS, or prove a scan worked. The API and broker must both be updated for this
-feature; an older broker appears unavailable until rebuilt.
+The assessment **Overview** contains its setup checklist. **Check setup** checks broker connectivity and saved target approval; it does not connect to the website or validate provider billing.
 
-If target permission is missing, expand **How to finish setup** and use **Copy
-target approval command**. Run the copied command from your ARTEX source folder
-in Terminal, with the Docker context used for your installation. For the assisted
-Mac installation, set `export DOCKER_CONTEXT=colima-artex-test` first.
+Under **Website access & request limits**, choose **Resolve and review server addresses**, review the exact target and public IPv4 addresses, confirm authorization, and approve. DNS resolution does not connect to the target. Set a total budget (1–200 attempts) and spacing (1–60 seconds); defaults are 100 attempts and one second. Requests are pinned to the reviewed origin, port and path subtree.
 
-The `scripts/approve-website.py` helper locates the running broker bound to that
-checkout's exact policy path, resolves the website's public IPv4 addresses,
-shows them for review, and requires typing `APPROVE`. It preserves management
-deny rules and other tasks, keeps a backup of the previous policy, and restarts
-only that broker. It never starts an assessment. It refuses private or denied
-addresses. IPv6-only and private targets require separate operator review.
+Optionally add up to two **Dedicated test accounts**, using HTTP Basic, a bearer token or an existing session cookie. The encrypted secrets are never returned to the form or model. Only test data is authorized. Automated form login is not included.
 
-Approval is for the resolved IPs, not only the hostname. Review shared-hosting or
-CDN addresses separately. DNS changes require another reviewed approval. Never
-approve addresses solely because an agent suggests them. Broker firewall deny
-rules still take precedence; a configured policy does not guarantee reachability.
+Choose **Start assessment** when ready. Provider usage may incur charges. Managed tests use only the constrained WebsiteRequest tool, with broker-enforced spacing and persistent shared budgets. Raw shell, browser, custom and MCP execution are blocked for managed tasks. Legacy policy-file tasks retain their previous capabilities and have no managed rate guarantee.
 
-Return to Overview, choose **Check setup**, then **Start assessment**. Provider
-usage can incur charges. Existing advanced creation and lifecycle controls remain
-available; they are not replaced by the guided checklist.
+Pause before changing access, limits or accounts. Reapproval and restarts preserve consumed attempts. Revoke access to block future calls. Use a new assessment for a different target. Review shared hosting/CDN ownership and DNS changes separately. Configured management/firewall denies take precedence. Private/IPv6 targets need separate operator review.
+
+See [Managed website controls](MANAGED-WEBSITE-CONTROLS.md) for trust boundaries, credential retention and upgrade instructions. The API, broker and worker must all be updated together. The old CLI policy helper remains available only for deliberately configured legacy tasks.
 
 ## Follow progress and recover
 

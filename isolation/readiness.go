@@ -7,13 +7,10 @@ import (
 )
 
 // CheckPolicy is read-only: no container, target connection, lease or ledger entry
-// is created. The trusted operator's policy remains outside the API's authority.
+// is created. Approval changes use the separate authenticated operator endpoint.
 func CheckPolicy(ctx context.Context, session string) (bool, error) {
-	out, err := brokerCall(ctx, Request{Session: session}, "/v1/readiness", brokerLeaseClient)
-	if err != nil {
-		return false, err
-	}
-	return out.PolicyApproved, nil
+	approved, _, err := InspectPolicy(ctx, session)
+	return approved, err
 }
 
 func (b *Broker) serveReadiness(w http.ResponseWriter, r *http.Request) {
@@ -29,5 +26,17 @@ func (b *Broker) serveReadiness(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid session", 400)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(Response{PolicyApproved: len(b.Policy.Sessions[envelope.Session]) > 0})
+	policy, managed := b.websitePolicy(envelope.Session)
+	approved := len(b.Policy.Sessions[envelope.Session]) > 0
+	var status *WebsiteStatus
+	if managed {
+		approved = policy.Approved
+		status = websiteStatus(policy)
+	}
+	_ = json.NewEncoder(w).Encode(Response{PolicyApproved: approved, Website: status})
+}
+
+func InspectPolicy(ctx context.Context, session string) (bool, *WebsiteStatus, error) {
+	out, err := brokerCall(ctx, Request{Session: session}, "/v1/readiness", brokerLeaseClient)
+	return out.PolicyApproved, out.Website, err
 }

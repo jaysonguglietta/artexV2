@@ -4,17 +4,16 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { CheckCircle2Icon, CircleAlertIcon, CopyIcon, GlobeIcon, RefreshCwIcon } from "lucide-react";
+import { CheckCircle2Icon, CircleAlertIcon, GlobeIcon, RefreshCwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { WebsiteControls } from "@/components/website-controls";
 import { api } from "@/lib/api";
 import type { Activity, Task } from "@/lib/types";
-import { copyText } from "@/lib/utils";
-import { shellQuote, targetFromDescription, websiteTarget } from "@/lib/website-assessment";
+import { targetFromDescription } from "@/lib/website-assessment";
 
 type Readiness = Awaited<ReturnType<typeof api.setupReadiness>>;
 
@@ -27,7 +26,6 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
   const [notice, setNotice] = React.useState("");
   const [target, setTarget] = React.useState("");
   const [retryGoal, setRetryGoal] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
   const mounted = React.useRef(true);
   const load = React.useCallback(
     async (visible = true) => {
@@ -72,7 +70,10 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
   }, [task, terminal, load]);
   const latestError = events.filter((event) => event.is_error && !event.inherited).at(-1);
   const providerFailure = latestError?.summary.includes("model_error") || !!task?.llm_failover_reason;
-  const ready = readiness?.worker === "connected" && readiness.target_approved;
+  const ready =
+    readiness?.worker === "connected" &&
+    !!readiness.website?.approved &&
+    readiness.website.used < readiness.website.max_requests;
   const stateTitle = !task
     ? "Checking assessment setup"
     : terminal
@@ -93,17 +94,6 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
       setError("Could not start the assessment. Check setup and try again.");
     } finally {
       setBusy(false);
-    }
-  }
-  async function copyApproval() {
-    try {
-      const url = websiteTarget(target);
-      const command = `python3 scripts/approve-website.py --task ${shellQuote(taskId)} --url ${shellQuote(url.href)}`;
-      if (!(await copyText(command))) throw new Error("Copy failed. Select and copy the command manually.");
-      setCopied(true);
-      setNotice("Command copied. Run it from your ARTEX installation folder in Terminal.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not copy the setup command.");
     }
   }
   async function restartWithGoal() {
@@ -140,6 +130,16 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
         </Button>
       </CardHeader>
       <CardContent className="grid gap-5">
+        {task && readiness?.worker === "connected" && (
+          <WebsiteControls
+            key={taskId}
+            taskId={taskId}
+            target={target}
+            website={readiness.website}
+            editable={!!task.paused || !!terminal}
+            onChanged={() => load()}
+          />
+        )}
         {providerFailure && (
           <div role="alert" className="rounded-lg border border-amber-500/40 p-4 text-sm">
             <p className="font-medium">AI provider needs attention</p>
@@ -171,44 +171,16 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
               detail={
                 readiness.target_approved
                   ? "Approved server addresses are configured. Approve again if your server’s address changes."
-                  : "Approve this website’s server address before testing can start."
+                  : "Use Website access & request limits above to approve this target."
               }
             />
           </div>
         )}
-        {readiness && !ready && (
-          <details className="rounded-lg border bg-muted/20 p-4 text-sm">
-            <summary className="cursor-pointer font-medium">How to finish setup</summary>
-            <div className="mt-4 grid gap-3">
-              <p className="text-muted-foreground leading-relaxed">
-                Target approval stays outside the app so assessment agents cannot change their own network permissions.
-                This one-time helper resolves the website, shows the exact server addresses for your approval, and
-                restarts only this installation’s scanning service. It does not start testing.
-              </p>
-              <Label htmlFor={`approval-url-${taskId}`}>Website to approve</Label>
-              <Input
-                id={`approval-url-${taskId}`}
-                value={target}
-                placeholder="https://example.com"
-                onChange={(e) => {
-                  setTarget(e.target.value);
-                  setCopied(false);
-                }}
-              />
-              <Button variant="outline" onClick={() => void copyApproval()}>
-                <CopyIcon />
-                {copied ? "Copy setup command again" : "Copy target approval command"}
-              </Button>
-              <p className="text-muted-foreground">
-                Run it in Terminal from your installation folder, using the same Docker context as ARTEX. Review the
-                addresses and type APPROVE only for your server. Then choose Check setup above. The helper requires the
-                scanning service to be running.
-              </p>
-              <Link href="/system/llm" className="underline underline-offset-4">
-                Manage AI providers
-              </Link>
-            </div>
-          </details>
+        {readiness && readiness.worker !== "connected" && (
+          <p role="status" className="rounded-lg border p-4 text-muted-foreground text-sm">
+            Start the isolated scanning service using your Start ARTEX shortcut. The app and broker must both be updated
+            to use graphical website controls.
+          </p>
         )}
         {latestError && (
           <div className="rounded-lg border border-amber-500/40 p-4 text-sm">

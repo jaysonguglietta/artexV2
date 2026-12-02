@@ -118,6 +118,18 @@ func (r *Runtime) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		response.Error = "worker runtime is frozen"
 		return
 	}
+	if req.Tool == "WebsiteRequest" {
+		if req.Website == nil || !req.Website.Approved {
+			response.Error = "trusted managed website configuration is required"
+			return
+		}
+		response.Result, _ = runWebsiteRequest(request.Context(), req.Input, *req.Website)
+		return
+	}
+	if os.Getenv("WORKER_WEB_ONLY") == "1" {
+		response.Error = "raw tools are disabled for managed website assessments"
+		return
+	}
 	if r.tasks == nil {
 		var err error
 		r.tasks, err = actool.NewManager("isolated-worker")

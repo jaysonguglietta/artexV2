@@ -52,6 +52,9 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 			out = append(append([]actool.CoreTool{}, base...), extra...)
 		}
 	}
+	if taskID := RunInfoFrom(ctx).TaskID; taskID > 0 && (agentKey == "worker" || agentKey == "mainagent" || agentKey == "pentest" || agentKey == "auto") {
+		out = append(out, managedWebsiteTool(taskID), managedWebsiteSetupTool(taskID))
+	}
 	// DB tools table has the final say on the built-in tools: drop the ones this
 	// agent isn't bound to (or that are disabled) and swap in overridden
 	// descriptions/schemas + default injection. MCP/skill/host tools have no row

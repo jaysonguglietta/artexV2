@@ -73,7 +73,9 @@ UID 10001. Neither the token nor operator policy enters a build context or uploa
 copy. Setup records the Docker socket's numeric group ID in `.env.workers`;
 Compose adds that supplemental group to broker UID 10001.
 
-Create a task in the UI, note its numeric ID, and add a narrowly approved range to
+For public HTTPS website assessments, use [graphical approval, test accounts and enforced limits](MANAGED-WEBSITE-CONTROLS.md). No policy-file editing is needed. The operator API is trusted to approve reviewed public destinations; the model cannot approve them. Managed mode deliberately blocks arbitrary execution tools.
+
+For legacy tasks needing arbitrary tools, create a task in the UI, note its numeric ID, and add a narrowly approved range to
 `.secrets/worker-policy.json`, for example:
 
 ```json
@@ -108,8 +110,7 @@ ranges just to make a connectivity warning disappear.
 
 ## Network and integration behavior
 
-The task's allowlist is an operator-owned broker file, not model-editable task
-coverage scope. Docker is configured to forward DNS only to the explicit IPv4 resolvers.
+Legacy task allowlists are operator-owned broker files. Managed website approvals live in encrypted broker state and are changed by authenticated operator actions, not model-editable task coverage scope. Docker is configured to forward DNS only to the explicit IPv4 resolvers.
 Its embedded resolver and the read-only resolv.conf are part of the trusted Docker boundary. DNS requests are network capabilities too:
 use an assessment resolver when queries must remain private. TLS verification is
 mandatory for MCP. Per-task network enforcement applies to DNS-resolved addresses,

@@ -45,7 +45,7 @@ export const FOCUSED_PRESETS: AssessmentPreset[] = [
     minutes: 10,
     requests: 12,
     checks: [
-      "Inspect anonymously issued cookies: Secure, HttpOnly, SameSite, domain/path scope and expiry. Redact every cookie value. Review public login responses for cache controls and session-token exposure. No login attempts, session theft, token replay, or account creation. Mark authenticated session rotation/logout/CSRF tests not tested without credentials.",
+      "Inspect anonymously issued cookies: Secure, HttpOnly, SameSite, domain/path scope and expiry. Redact every cookie value. Review public login responses for cache controls and session-token exposure. Use only existing operator-approved test accounts via WebsiteRequest account_id; no password guessing, session theft, token replay, or account creation. Mark session rotation/logout/CSRF flows not tested because form-based login and state-changing requests are unavailable.",
     ],
   },
   {
@@ -75,7 +75,7 @@ export const FOCUSED_PRESETS: AssessmentPreset[] = [
     minutes: 15,
     requests: 20,
     checks: [
-      "Inspect linked login/admin pages and their transport, framing, form destination, cache behavior and anonymous access requirements. Identify publicly reachable admin interfaces as exposure context, not automatically a vulnerability. Do not submit login/reset forms, enumerate users, test default passwords, bypass authentication, or authenticate. MFA, lockout and authorization inside accounts must be marked not tested when unavailable.",
+      "Inspect linked login/admin pages and their transport, framing, form destination, cache behavior and anonymous access requirements. Identify publicly reachable admin interfaces as exposure context, not automatically a vulnerability. Do not submit login/reset forms, enumerate users, test default passwords, or bypass authentication. Only preconfigured HTTP Basic, bearer or session-cookie test accounts may be used. MFA, lockout and authorization inside accounts must be marked not tested when unavailable.",
     ],
   },
   {

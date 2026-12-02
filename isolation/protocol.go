@@ -17,15 +17,17 @@ type MCP struct {
 	URL       string            `json:"url,omitempty"`
 }
 type Request struct {
-	RunID      string            `json:"run_id,omitempty"`
-	RawMCPTool string            `json:"raw_mcp_tool,omitempty"`
-	Session    string            `json:"session"`
-	CWD        string            `json:"cwd,omitempty"`
-	Tool       string            `json:"tool"`
-	Input      json.RawMessage   `json:"input"`
-	MCP        *MCP              `json:"mcp,omitempty"`
-	Custom     *Custom           `json:"custom,omitempty"`
-	Uploads    map[string][]byte `json:"uploads,omitempty"`
+	WebsiteControl *WebsiteControl   `json:"website_control,omitempty"`
+	Website        *WebsitePolicy    `json:"website,omitempty"`
+	RunID          string            `json:"run_id,omitempty"`
+	RawMCPTool     string            `json:"raw_mcp_tool,omitempty"`
+	Session        string            `json:"session"`
+	CWD            string            `json:"cwd,omitempty"`
+	Tool           string            `json:"tool"`
+	Input          json.RawMessage   `json:"input"`
+	MCP            *MCP              `json:"mcp,omitempty"`
+	Custom         *Custom           `json:"custom,omitempty"`
+	Uploads        map[string][]byte `json:"uploads,omitempty"`
 }
 type Custom struct {
 	Kind   string          `json:"kind"`
@@ -38,6 +40,7 @@ type Descriptor struct {
 	Schema      map[string]any `json:"schema"`
 }
 type Response struct {
+	Website          *WebsiteStatus    `json:"website,omitempty"`
 	PolicyApproved   bool              `json:"policy_approved,omitempty"`
 	SnapshotComplete bool              `json:"snapshot_complete"`
 	Result           actool.Result     `json:"result"`

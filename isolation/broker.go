@@ -36,6 +36,7 @@ type brokerRun struct {
 	removeMu          sync.Mutex // foreground cancellation and explicit close share cleanup
 }
 type Broker struct {
+	web                   *websiteStore
 	gate                  chan struct{}
 	Policy                Policy
 	Image, Network, Token string
@@ -153,6 +154,10 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", 404)
 		return
 	}
+	if r.URL.Path == "/v1/website-control" {
+		b.serveWebsiteControl(w, r)
+		return
+	}
 	if r.URL.Path == "/v1/readiness" {
 		select {
 		case b.slots <- struct{}{}:
@@ -188,8 +193,11 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid worker request", 400)
 		return
 	}
+	webPolicy, managed := b.websitePolicy(req.Session)
+	req.Website = nil
+	req.WebsiteControl = nil
 	lifecycle := req.Tool == "__snapshot" || req.Tool == "__retire" || req.Tool == "__resume"
-	if !sessionPattern.MatchString(req.Session) || (!lifecycle && len(b.Policy.Sessions[req.Session]) == 0) {
+	if !sessionPattern.MatchString(req.Session) || (!lifecycle && ((!managed && len(b.Policy.Sessions[req.Session]) == 0) || (managed && !webPolicy.Approved))) {
 		http.Error(w, "no operator-approved target policy for this session", 403)
 		return
 	}
@@ -215,6 +223,33 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err = json.NewEncoder(w).Encode(result); (err != nil || ctx.Err() != nil) && req.Tool == "__snapshot" {
 			b.resumeSession(req.Session)
 		}
+		return
+	}
+	// Approval can change while a request waits for the foreground gate.
+	webPolicy, managed = b.websitePolicy(req.Session)
+	if managed && !webPolicy.Approved {
+		http.Error(w, "target approval is revoked", 403)
+		return
+	}
+	if managed {
+		if req.Tool != "WebsiteRequest" || req.Custom != nil || req.MCP != nil || req.RawMCPTool != "" {
+			http.Error(w, "managed website mode permits only WebsiteRequest; raw network, shell, custom and MCP tools are blocked", 403)
+			return
+		}
+		if err := ValidateWebsiteRequest(req.Input, webPolicy); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		reserved, err := b.reserveWebsite(ctx, req.Session)
+		if err != nil {
+			http.Error(w, err.Error(), 429)
+			return
+		}
+		req.Website = reserved
+		req.Uploads = nil
+		req.CWD = ""
+	} else if req.Tool == "WebsiteRequest" {
+		http.Error(w, "approve this assessment using graphical website controls first", 403)
 		return
 	}
 	run, fresh, err := b.admit(req.Session, req.RunID)
@@ -546,10 +581,26 @@ func (b *Broker) ensure(ctx context.Context, run *brokerRun) (string, error) {
 			}
 		}
 	}
+	targetRanges := b.Policy.Sessions[run.session]
+	webPolicy, managed := b.websitePolicy(run.session)
+	if managed {
+		targetRanges = nil
+		for _, ip := range webPolicy.IPs {
+			targetRanges = append(targetRanges, ip+"/32")
+		}
+	}
 	name := run.name
 	_ = b.removeRun(run)
-	args = []string{"create", "--name", name, "--label", "artex.purpose=isolated-worker", "--label", "artex.worker.owner=" + b.owner(), "--network", b.Network, "--no-healthcheck", "--log-driver", "local", "--log-opt", "max-size=2m", "--log-opt", "max-file=2", "--log-opt", "compress=true", "--entrypoint", "/usr/local/bin/worker-entrypoint", "--read-only", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "SETPCAP", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--user", "0:0", "--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=512m,uid=10001,gid=10001", "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=128m,uid=10001,gid=10001", "-e", "HOME=/workspace", "-e", "WORKER_RUN_ID=" + run.id, "-e", "WORKER_SESSION=" + run.session, "-e", "WORKER_ALLOW=" + strings.Join(b.Policy.Sessions[run.session], ","), "-e", "WORKER_DENY=" + strings.Join(deny, ","), "-e", "WORKER_DNS=" + strings.Join(b.Policy.DNS, ","), b.Image}
+	args = []string{"create", "--name", name, "--label", "artex.purpose=isolated-worker", "--label", "artex.worker.owner=" + b.owner(), "--network", b.Network, "--no-healthcheck", "--log-driver", "local", "--log-opt", "max-size=2m", "--log-opt", "max-file=2", "--log-opt", "compress=true", "--entrypoint", "/usr/local/bin/worker-entrypoint", "--read-only", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "SETPCAP", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--user", "0:0", "--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=512m,uid=10001,gid=10001", "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=128m,uid=10001,gid=10001", "-e", "HOME=/workspace", "-e", "WORKER_RUN_ID=" + run.id, "-e", "WORKER_SESSION=" + run.session, "-e", "WORKER_ALLOW=" + strings.Join(targetRanges, ","), "-e", "WORKER_DENY=" + strings.Join(deny, ","), "-e", "WORKER_DNS=" + strings.Join(b.Policy.DNS, ","), b.Image}
 	args = args[:len(args)-1]
+	if managed {
+		u, _ := WebsiteURL(webPolicy.Target)
+		port := u.Port()
+		if port == "" {
+			port = "443"
+		}
+		args = append(args, "-e", "WORKER_WEB_ONLY=1", "-e", "WORKER_WEB_PORT="+port)
+	}
 	for _, resolver := range b.Policy.DNS {
 		args = append(args, "--dns", resolver)
 	}
@@ -606,6 +657,10 @@ func LoadBroker() (*Broker, error) {
 		return nil, err
 	}
 	if err = broker.openLedger(os.Getenv("ARTEX_WORKER_STATE_DIR")); err != nil {
+		return nil, err
+	}
+	if err = broker.openWebsiteStore(os.Getenv("ARTEX_WORKER_STATE_DIR")); err != nil {
+		broker.Close()
 		return nil, err
 	}
 	// Remove only this deployment's orphan workers after an ungraceful restart.

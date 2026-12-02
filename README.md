@@ -63,6 +63,7 @@ preserve historical model benchmarks.
 | Read next | Purpose |
 |---|---|
 | [Secure deployment](docs/SECURE-DEPLOYMENT.md) | Start the loopback UI, database and private credentials |
+| [Website controls](docs/MANAGED-WEBSITE-CONTROLS.md) | Graphical target approval, encrypted test accounts and enforced request limits |
 | [Worker setup](docs/WORKER-ISOLATION.md) | Preserve scanning with per-run containers and operator-owned target CIDRs |
 | [System architecture](#system-architecture) | Understand graphs, orchestration and trust boundaries |
 | [Security review](docs/SECURITY-REVIEW.md) | Assess fixes, regression checks and remaining limits |
