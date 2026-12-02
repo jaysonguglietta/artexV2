@@ -20,8 +20,10 @@ def public_addresses(host):
 
 def target_host(value):
     url = urlsplit(value)
-    if url.scheme != 'https' or not url.hostname or url.username or url.password or url.port not in (None, 443):
-        raise ValueError('Use an HTTPS website without credentials or a custom port.')
+    if url.port is not None and not 1 <= url.port <= 65535:
+        raise ValueError('HTTPS port must be between 1 and 65535.')
+    if url.scheme != 'https' or not url.hostname or url.username or url.password:
+        raise ValueError('Use an HTTPS website without credentials. Custom HTTPS ports are supported.')
     return url.hostname
 
 

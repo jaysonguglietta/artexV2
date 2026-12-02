@@ -63,13 +63,15 @@ Workflow:
 
 Report sections, adapted to the available evidence:
 - Overview: weakness, affected location and consequence.
-- Impact and severity: realistic business impact and justified severity.
+- Impact and severity: realistic business impact, confidence and justified severity.
+- Attacker scenario: explain how an attacker could abuse the confirmed weakness, required access and prerequisites, and credible consequences. Label hypothetical escalation separately from demonstrated behavior. Never claim takeover, RCE or data theft from a missing header or version alone.
 - Affected scope: assets, endpoints, parameters and versions actually established.
 - Reproduction steps: executable request/command/parameter sequence.
 - Evidence: original request/response excerpts, command output or screenshot descriptions in code blocks.
 - PoC: available reusable payload/code and instructions. If the reproduction steps are the PoC, say so.
 - Root cause: specific missing control, unsafe operation or configuration.
-- Remediation: concrete engineering changes and validation guidance.
+- Remediation: concrete engineering/configuration changes, examples appropriate to the observed stack, and a safe retest checklist.
+- Limitations: untested prerequisites, excluded actions, blocked validation and remaining uncertainty.
 
 Every claim must be supported by finding evidence or the execution trace. Never invent requests, responses, CVEs or conclusions. Mark unsupported details as unverified or requiring confirmation. Keep the report concise and practical. Write in English unless the platform's explicit output-language directive selects another supported language. After update_finding_report succeeds, conclude with one or two sentences identifying the finding reported.`
 

@@ -14,13 +14,15 @@ import (
 
 // Input bundles what the report needs.
 type Input struct {
-	Title       string
-	Goal        string
-	GeneratedAt time.Time
-	AssetCounts map[string]int
-	Findings    []*db.Node
-	Facts       []*db.Node
-	TaskStatus  string
+	Title            string
+	Goal             string
+	GeneratedAt      time.Time
+	AssetCounts      map[string]int
+	Findings         []*db.Node
+	Facts            []*db.Node
+	TaskStatus       string
+	Description      string
+	DetailedFindings []*db.DBFinding
 }
 
 type findingView struct {
@@ -29,6 +31,10 @@ type findingView struct {
 	Severity  string
 	Summary   string
 	PoC       string
+	Report    string
+	Status    string
+	ID        int64
+	Stale     bool
 }
 
 func parseFinding(n *db.Node) findingView {
@@ -42,21 +48,31 @@ func parseFinding(n *db.Node) findingView {
 		} `json:"evidence"`
 	}
 	_ = json.Unmarshal(n.Payload, &p)
-	return findingView{p.VulnClass, p.Name, p.Severity, p.Summary, p.Evidence.PoC}
+	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC}
 }
 
-var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "": 4}
+var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "informational": 4, "": 4}
 
 // Markdown renders the report.
 func Markdown(in Input) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Security assessment report: %s\n\n", nz(in.Title, "Untitled task"))
-	fmt.Fprintf(&b, "- **Task objective**: %s\n", nz(in.Goal, "(not specified)"))
-	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "# Security assessment report: %s\n\n", plain(nz(in.Title, "Untitled task")))
+	fmt.Fprintf(&b, "- **Task objective**: %s\n", plain(nz(in.Goal, "(not specified)")))
+	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.UTC().Format(time.RFC3339))
 
 	// summary
 	fmt.Fprintf(&b, "## Summary\n\n")
-	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(in.Findings))
+	total, confirmed := len(in.Findings), len(in.Findings)
+	if in.DetailedFindings != nil {
+		total = len(in.DetailedFindings)
+		confirmed = 0
+		for _, f := range in.DetailedFindings {
+			if f.Status == db.FindingConfirmed {
+				confirmed++
+			}
+		}
+	}
+	fmt.Fprintf(&b, "- Recorded findings: **%d**\n- Confirmed findings: **%d**\n", total, confirmed)
 	fmt.Fprintf(&b, "- Assets: ")
 	var types []string
 	for t := range in.AssetCounts {
@@ -71,6 +87,33 @@ func Markdown(in Input) string {
 	}
 	b.WriteString("\n\n")
 
+	if total > 0 {
+		b.WriteString("### Severity overview\n\n| Severity | Recorded | Confirmed |\n| --- | ---: | ---: |\n")
+		for _, severity := range []string{"critical", "high", "medium", "low", "info"} {
+			count, verified := 0, 0
+			if in.DetailedFindings != nil {
+				for _, f := range in.DetailedFindings {
+					if f.Severity == severity || severity == "info" && (f.Severity == "" || f.Severity == "informational") {
+						count++
+						if f.Status == db.FindingConfirmed {
+							verified++
+						}
+					}
+				}
+			} else {
+				for _, n := range in.Findings {
+					f := parseFinding(n)
+					if f.Severity == severity {
+						count++
+						verified++
+					}
+				}
+			}
+			fmt.Fprintf(&b, "| %s | %d | %d |\n", strings.ToUpper(severity), count, verified)
+		}
+		b.WriteString("\nPrioritize confirmed critical/high findings, then validate pending findings and apply the specific fixes below. Disposition is an operator triage label; evidence and exploitability still require review.\n\n")
+	}
+	b.WriteString(renderWebsitePlan(in.Description, in.Facts))
 	fmt.Fprintf(&b, "## Testing status and limitations\n\n")
 	if in.TaskStatus != "" {
 		fmt.Fprintf(&b, "- Recorded task status: %s\n", in.TaskStatus)
@@ -82,37 +125,57 @@ func Markdown(in Input) string {
 		b.WriteString("### Recorded observations\n\nThe following are agent-recorded summaries, not independent verification. They may describe blocked or incomplete checks. Up to 50 observations are included.\n\n")
 		for _, fact := range in.Facts {
 			var payload struct {
-				Summary string `json:"summary"`
+				Summary  string `json:"summary"`
+				Detail   string `json:"detail"`
+				Evidence string `json:"evidence"`
 			}
-			if json.Unmarshal(fact.Payload, &payload) == nil && strings.TrimSpace(payload.Summary) != "" {
-				summary := strings.ReplaceAll(payload.Summary, "\n", " ")
-				summary = strings.ReplaceAll(summary, "\r", " ")
-				summary = strings.ReplaceAll(summary, "&", "&amp;")
-				summary = strings.ReplaceAll(summary, "<", "&lt;")
-				summary = strings.ReplaceAll(summary, ">", "&gt;")
-				for _, c := range []string{"\\", "`", "*", "_", "[", "]", "#"} {
-					summary = strings.ReplaceAll(summary, c, "\\"+c)
+			if fact != nil && json.Unmarshal(fact.Payload, &payload) == nil && strings.TrimSpace(payload.Summary) != "" {
+				fmt.Fprintf(&b, "#### Observation #%d\n\n%s\n\n", fact.ID, plain(payload.Summary))
+				if payload.Detail != "" {
+					b.WriteString(literalBlock(payload.Detail))
 				}
-				fmt.Fprintf(&b, "- %s\n", summary)
+				if payload.Evidence != "" {
+					b.WriteString("**Recorded evidence:**\n\n")
+					b.WriteString(literalBlock(payload.Evidence))
+				}
 			}
 		}
 		b.WriteString("\n")
 	}
 	// findings
 	fmt.Fprintf(&b, "## Findings\n\n")
-	if len(in.Findings) == 0 {
+	if total == 0 {
 		b.WriteString("_No vulnerabilities were confirmed in this assessment._\n\n")
 	} else {
-		fs := make([]findingView, 0, len(in.Findings))
-		for _, n := range in.Findings {
-			fs = append(fs, parseFinding(n))
+		fs := make([]findingView, 0, total)
+		if in.DetailedFindings != nil {
+			for _, f := range in.DetailedFindings {
+				fs = append(fs, findingView{VulnClass: f.VulnClass, Name: f.Name, Severity: f.Severity, Summary: f.Summary, PoC: f.Evidence, Report: f.Report, Status: f.Status, ID: f.ID, Stale: f.Report != "" && f.ReportEvidenceVersion != f.EvidenceVersion})
+			}
+		} else {
+			for _, n := range in.Findings {
+				fs = append(fs, parseFinding(n))
+			}
 		}
-		sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
+		sort.SliceStable(fs, func(i, j int) bool { return severityOrder(fs[i].Severity) < severityOrder(fs[j].Severity) })
 		for i, f := range fs {
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "Unclassified")))
-			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), plain(nz(f.Name, nz(f.VulnClass, "Unclassified"))))
+			fmt.Fprintf(&b, "%s\n\n", plain(nz(f.Summary, "")))
+			if f.Status != "" {
+				fmt.Fprintf(&b, "- **Disposition:** %s\n- **Finding record:** #%d\n\n", plain(f.Status), f.ID)
+			}
 			if f.PoC != "" {
-				fmt.Fprintf(&b, "**PoC / Evidence:**\n\n```\n%s\n```\n\n", f.PoC)
+				b.WriteString("**PoC / Evidence:**\n\n")
+				b.WriteString(literalBlock(f.PoC))
+			}
+			b.WriteString("#### Detailed analysis, attacker impact and remediation\n\n")
+			if f.Report != "" {
+				if f.Stale {
+					b.WriteString("**Evidence changed since this analysis was written. Revalidate the report before relying on it.**\n\n")
+				}
+				b.WriteString(f.Report + "\n\n")
+			} else {
+				b.WriteString("A detailed finding report has not been saved yet. Attacker prerequisites, attack impact, reproduction, root cause, remediation and retest instructions are not documented for this finding. Review the saved evidence; do not infer an exploit from the title alone.\n\n")
 			}
 		}
 	}
@@ -125,4 +188,11 @@ func nz(s, d string) string {
 		return d
 	}
 	return s
+}
+
+func severityOrder(value string) int {
+	if rank, ok := sevRank[value]; ok {
+		return rank
+	}
+	return 5
 }

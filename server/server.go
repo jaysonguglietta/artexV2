@@ -3948,21 +3948,28 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "Could not load findings; report unavailable")
 		return
 	}
+	detailed, err := s.m.pg.ListFindingsForExport(db.FindingFilter{TaskID: t.ID}, nil)
+	if err != nil {
+		writeErr(w, 503, "Could not load detailed findings; report unavailable")
+		return
+	}
+	if detailed == nil {
+		detailed = []*db.DBFinding{}
+	}
 	facts, err := t.Store.ListByKind(db.KindFact, 50)
 	if err != nil {
 		writeErr(w, 503, "Could not load observations; report unavailable")
 		return
 	}
-	counts := map[string]int{}
-	for _, ty := range []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"} {
-		ns, _ := s.m.Assets().QueryByType(ty, 100000, 0)
-		if len(ns) > 0 {
-			counts[ty] = len(ns)
-		}
+	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	counts, err := s.m.Assets().CountsByTypeForTask(taskID)
+	if err != nil {
+		writeErr(w, 503, "Could not load assessment assets; report unavailable")
+		return
 	}
 	md := report.Markdown(report.Input{
-		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
-		AssetCounts: counts, Findings: findings, Facts: facts, TaskStatus: s.resolvedTaskStatus(t),
+		Title: taskReportTitle(t), Description: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
+		AssetCounts: counts, Findings: findings, Facts: facts, TaskStatus: s.resolvedTaskStatus(t), DetailedFindings: detailed,
 	})
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.WriteHeader(200)
@@ -4057,4 +4064,11 @@ func atoiDefault(s string, d int) int {
 		return n
 	}
 	return d
+}
+
+func taskReportTitle(t *Task) string {
+	if name := strings.TrimSpace(t.lifecycleSnapshot().Name); name != "" {
+		return name
+	}
+	return strings.SplitN(t.Description, "\n", 2)[0]
 }

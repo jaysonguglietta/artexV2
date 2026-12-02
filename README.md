@@ -104,6 +104,8 @@ Screenshots are examples from the inherited project; live deployment behavior fo
 
 ## Quick start (Docker Compose)
 
+After installation, use **Tasks → New assessment → Website tests** for a complete assessment or focused checks with URL-only test configuration. See the [website test library](docs/WEBSITE-TEST-LIBRARY.md) for reports, prerequisites and scope limits.
+
 **New installation, especially macOS:** follow the complete [installation and first-run guide](docs/INSTALLATION.md) for prerequisites, private credentials, login, worker setup, verification and troubleshooting.
 
 > **Prerequisites:** Docker and Docker Compose. The database is **PostgreSQL**, brought up by compose. Exploration requires an **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; can also be set in the UI).

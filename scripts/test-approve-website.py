@@ -21,8 +21,11 @@ class ApprovalTests(unittest.TestCase):
             with self.subTest(address=address), self.assertRaises(ValueError):
                 module.updated_policy({'management_cidrs':['141.157.239.0/24']},1,[address])
 
+    def test_custom_https_port(self):
+        self.assertEqual(module.target_host('https://example.com:5001/'), 'example.com')
+
     def test_rejects_url_credentials_and_non_https(self):
-        for url in ['http://example.com', 'https://user:pass@example.com', 'https://example.com:8443']:
+        for url in ['http://example.com', 'https://user:pass@example.com', 'https://example.com:65536', 'https://example.com:0']:
             with self.assertRaises(ValueError): module.target_host(url)
 
 if __name__ == '__main__': unittest.main()

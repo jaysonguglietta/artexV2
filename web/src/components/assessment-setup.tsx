@@ -71,6 +71,7 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
     return () => clearInterval(timer);
   }, [task, terminal, load]);
   const latestError = events.filter((event) => event.is_error && !event.inherited).at(-1);
+  const providerFailure = latestError?.summary.includes("model_error") || !!task?.llm_failover_reason;
   const ready = readiness?.worker === "connected" && readiness.target_approved;
   const stateTitle = !task
     ? "Checking assessment setup"
@@ -139,6 +140,18 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
         </Button>
       </CardHeader>
       <CardContent className="grid gap-5">
+        {providerFailure && (
+          <div role="alert" className="rounded-lg border border-amber-500/40 p-4 text-sm">
+            <p className="font-medium">AI provider needs attention</p>
+            <p className="mt-1 text-muted-foreground">
+              A model request failed. Check API credits, credentials, model access and provider availability. No
+              findings from blocked checks should be treated as a clean result.
+            </p>
+            <Link href="/system/llm" className="mt-2 inline-block underline">
+              Check provider settings
+            </Link>
+          </div>
+        )}
         {readiness && (
           <div className="grid gap-3 sm:grid-cols-2">
             <SetupStep

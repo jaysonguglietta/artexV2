@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { CheckIcon, CopyIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, DownloadIcon, FileTextIcon, RefreshCwIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 
@@ -23,6 +23,7 @@ function TaskReport({ taskId }: { taskId: string }) {
   const t = useTranslations("taskDetail.report");
   const [state, setState] = React.useState<ReportState>({ status: "loading" });
   const [attempt, setAttempt] = React.useState(0);
+  const [exporting, setExporting] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const report = state.status === "ready" ? state.text : "";
 
@@ -46,6 +47,29 @@ function TaskReport({ taskId }: { taskId: string }) {
   function retry() {
     setState({ status: "loading" });
     setAttempt((current) => current + 1);
+  }
+
+  async function exportEvidence() {
+    setExporting(true);
+    try {
+      await api.exportFindings({ format: "md-zip", scope: "filtered", filters: { task: taskId } });
+    } catch {
+      toast.error("Could not download the findings evidence bundle. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function download() {
+    if (!report) return;
+    const url = URL.createObjectURL(new Blob([report], { type: "text/markdown;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `assessment-${taskId}-report.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function copy() {
@@ -100,11 +124,27 @@ function TaskReport({ taskId }: { taskId: string }) {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="flex items-center gap-2 text-sm">
           <FileTextIcon className="size-4" /> {t("title")}
         </CardTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {report && (
+            <Button size="sm" variant="outline" onClick={() => void exportEvidence()} disabled={exporting}>
+              <DownloadIcon />
+              {exporting ? "Preparing evidence…" : "Download finding evidence"}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={retry} disabled={state.status === "loading"}>
+            <RefreshCwIcon />
+            Refresh report
+          </Button>
+          {report && (
+            <Button size="sm" variant="outline" onClick={download}>
+              <DownloadIcon />
+              Download full report
+            </Button>
+          )}
           {report && (
             <Button size="sm" variant="outline" onClick={copy}>
               {copied ? <CheckIcon /> : <CopyIcon />} {t("copy")}
