@@ -73,3 +73,25 @@ func TestWebsiteSecretRedactionPreservesJSON(t *testing.T) {
 		t.Fatal(string(raw), err)
 	}
 }
+
+func TestCredentialStatusRequiresKnownSameOriginRedirect(t *testing.T) {
+	target, _ := url.Parse("https://example.invalid:5001/app")
+	account := WebsiteAccount{Kind: "cookie", SignInPath: "/login"}
+	for _, tc := range []struct {
+		code           int
+		location, want string
+	}{
+		{401, "/login", "rejected"},
+		{302, "/login?next=/app", "sign_in_again"},
+		{307, "https://example.invalid:5001/login", "sign_in_again"},
+		{302, "https://other.invalid/login", ""},
+		{302, "https://example.invalid/login", ""},
+		{302, "/login-help", ""},
+		{200, "/login", ""},
+	} {
+		response := &http.Response{StatusCode: tc.code, Header: http.Header{"Location": {tc.location}}}
+		if got := credentialStatus(response, target, account); got != tc.want {
+			t.Errorf("%d %s: got %q, want %q", tc.code, tc.location, got, tc.want)
+		}
+	}
+}

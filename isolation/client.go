@@ -76,6 +76,9 @@ func brokerCall(ctx context.Context, req Request, path string, client *http.Clie
 	if path == "/v1/website-control" {
 		bodyValue = req.WebsiteControl
 	}
+	if path == "/v1/worker-self-check" {
+		bodyValue = struct{}{}
+	}
 	if path == "/v1/readiness" {
 		bodyValue = struct {
 			Session string `json:"session"`
@@ -112,6 +115,9 @@ func brokerCall(ctx context.Context, req Request, path string, client *http.Clie
 		return out, errors.New("worker response exceeds its limit")
 	}
 	if resp.StatusCode != 200 {
+		if path == "/v1/worker-self-check" && resp.StatusCode == http.StatusConflict {
+			return out, ErrWorkerSelfCheckBusy
+		}
 		if path == "/v1/website-control" || req.Tool == "WebsiteRequest" {
 			return out, fmt.Errorf("website control refused (%d): %s", resp.StatusCode, strings.TrimSpace(string(data)))
 		}

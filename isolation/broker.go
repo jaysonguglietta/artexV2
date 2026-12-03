@@ -158,6 +158,10 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.serveWebsiteControl(w, r)
 		return
 	}
+	if r.URL.Path == "/v1/worker-self-check" {
+		b.serveWorkerSelfCheck(w, r)
+		return
+	}
 	if r.URL.Path == "/v1/readiness" {
 		select {
 		case b.slots <- struct{}{}:
@@ -289,6 +293,18 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.closeRun(run.session, run.id)
 		http.Error(w, err.Error(), 502)
 		return
+	}
+	if managed && (result.WebsiteStopStatus == 429 || result.WebsiteStopStatus == 503) {
+		if err := b.stopWebsite(req.Session, result.WebsiteStopStatus); err != nil {
+			http.Error(w, "target throttled; website requests stopped in memory but durable storage failed", 503)
+			return
+		}
+	}
+	if managed && result.WebsiteCredentialStatus != "" {
+		if err := b.recordCredentialStatus(req.Session, result.WebsiteAccountID, result.WebsiteCredentialStatus); err != nil {
+			http.Error(w, "could not save website credential status", 503)
+			return
+		}
 	}
 	_ = json.NewEncoder(w).Encode(result)
 }
@@ -591,8 +607,7 @@ func (b *Broker) ensure(ctx context.Context, run *brokerRun) (string, error) {
 	}
 	name := run.name
 	_ = b.removeRun(run)
-	args = []string{"create", "--name", name, "--label", "artex.purpose=isolated-worker", "--label", "artex.worker.owner=" + b.owner(), "--network", b.Network, "--no-healthcheck", "--log-driver", "local", "--log-opt", "max-size=2m", "--log-opt", "max-file=2", "--log-opt", "compress=true", "--entrypoint", "/usr/local/bin/worker-entrypoint", "--read-only", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "SETPCAP", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--user", "0:0", "--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=512m,uid=10001,gid=10001", "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=128m,uid=10001,gid=10001", "-e", "HOME=/workspace", "-e", "WORKER_RUN_ID=" + run.id, "-e", "WORKER_SESSION=" + run.session, "-e", "WORKER_ALLOW=" + strings.Join(targetRanges, ","), "-e", "WORKER_DENY=" + strings.Join(deny, ","), "-e", "WORKER_DNS=" + strings.Join(b.Policy.DNS, ","), b.Image}
-	args = args[:len(args)-1]
+	args = b.workerCreateArgs(name, b.Network, run.id, run.session, targetRanges, deny, b.Policy.DNS)
 	if managed {
 		u, _ := WebsiteURL(webPolicy.Target)
 		port := u.Port()
@@ -618,6 +633,10 @@ func (b *Broker) ensure(ctx context.Context, run *brokerRun) (string, error) {
 	}
 	return name, nil
 }
+func (b *Broker) workerCreateArgs(name, network, runID, session string, allow, deny, dns []string) []string {
+	return []string{"create", "--name", name, "--label", "artex.purpose=isolated-worker", "--label", "artex.worker.owner=" + b.owner(), "--network", network, "--no-healthcheck", "--log-driver", "local", "--log-opt", "max-size=2m", "--log-opt", "max-file=2", "--log-opt", "compress=true", "--entrypoint", "/usr/local/bin/worker-entrypoint", "--read-only", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--cap-add", "SETUID", "--cap-add", "SETGID", "--cap-add", "SETPCAP", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--user", "0:0", "--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=512m,uid=10001,gid=10001", "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=128m,uid=10001,gid=10001", "-e", "HOME=/workspace", "-e", "WORKER_RUN_ID=" + runID, "-e", "WORKER_SESSION=" + session, "-e", "WORKER_ALLOW=" + strings.Join(allow, ","), "-e", "WORKER_DENY=" + strings.Join(deny, ","), "-e", "WORKER_DNS=" + strings.Join(dns, ",")}
+}
+
 func (b *Broker) Close() {
 	b.mu.Lock()
 	b.stopping = true
@@ -681,6 +700,18 @@ func LoadBroker() (*Broker, error) {
 			return nil, err
 		}
 	}
+	// Reclaim internal self-check bridges after removing their orphan endpoints.
+	bridges, err := broker.dockerFn(ctx, nil, "network", "ls", "-q",
+		"--filter", "label=artex.worker.owner="+broker.owner(), "--filter", "label=artex.purpose=worker-self-check")
+	if err != nil {
+		return nil, err
+	}
+	if ids := strings.Fields(string(bridges)); len(ids) > 0 {
+		if _, err := broker.dockerFn(ctx, nil, append([]string{"network", "rm"}, ids...)...); err != nil {
+			return nil, err
+		}
+	}
+
 	success = true
 	return broker, nil
 }

@@ -17,7 +17,7 @@ describe("guided website boundaries", () => {
     expect(task.timeoutSeconds).toBe(600);
   });
   it("runs all nine groups in the complete pack with one shared budget", () => {
-    const task = websiteAssessment("example.com");
+    const task = websiteAssessment("example.com", "complete");
     const line = task.description.split("\n").find((value) => value.startsWith("ARTEX_TEST_PLAN_V1: "));
     if (!line) throw new Error("Missing test plan manifest");
     const plan = JSON.parse(line.slice("ARTEX_TEST_PLAN_V1: ".length));

@@ -63,6 +63,7 @@ preserve historical model benchmarks.
 | Read next | Purpose |
 |---|---|
 | [Secure deployment](docs/SECURE-DEPLOYMENT.md) | Start the loopback UI, database and private credentials |
+| [Local self-check](docs/LOCAL-SELF-CHECK.md) | Verify the local worker and request controls with disposable fixtures |
 | [Website controls](docs/MANAGED-WEBSITE-CONTROLS.md) | Graphical target approval, encrypted test accounts and enforced request limits |
 | [Worker setup](docs/WORKER-ISOLATION.md) | Preserve scanning with per-run containers and operator-owned target CIDRs |
 | [System architecture](#system-architecture) | Understand graphs, orchestration and trust boundaries |
@@ -105,7 +106,7 @@ Screenshots are examples from the inherited project; live deployment behavior fo
 
 ## Quick start (Docker Compose)
 
-After installation, use **Tasks → New assessment → Website tests** for a complete assessment or focused checks with URL-only test configuration. See the [website test library](docs/WEBSITE-TEST-LIBRARY.md) for reports, prerequisites and scope limits.
+After installation, use **Tasks → Run local self-check** to verify local controls without a target or model provider. **Tasks → New assessment → Website tests** defaults to an anonymous Public HTTPS check. The complete assessment and focused options are also available. See the [local self-check](docs/LOCAL-SELF-CHECK.md) and [website test library](docs/WEBSITE-TEST-LIBRARY.md).
 
 **New installation, especially macOS:** follow the complete [installation and first-run guide](docs/INSTALLATION.md) for prerequisites, private credentials, login, worker setup, verification and troubleshooting.
 

@@ -26,7 +26,7 @@ export function GuidedAssessmentForm({
   busy: boolean;
   onSave: (assessment: ReturnType<typeof websiteAssessment>, profileID: number) => Promise<void>;
 }) {
-  const [presetID, setPresetID] = React.useState("complete");
+  const [presetID, setPresetID] = React.useState("baseline");
   const preset = assessmentPreset(presetID);
   const [website, setWebsite] = React.useState("");
   const [profile, setProfile] = React.useState("");
@@ -87,8 +87,8 @@ export function GuidedAssessmentForm({
           <ShieldCheckIcon className="size-5 text-primary" /> Your website. A ready-made test. A useful report.
         </div>
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Enter the website below. The complete assessment runs nine test groups; focused tests are available when you
-          want a closer look at one area.
+          Enter a website address to check its certificate and public homepage. This default check needs no test
+          account.
         </p>
       </div>
       <div className="grid gap-2">
@@ -118,30 +118,30 @@ export function GuidedAssessmentForm({
       <fieldset className="grid gap-3" disabled={busy}>
         <legend className="mb-3 font-medium text-sm">Choose your test</legend>
         <label
-          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${presetID === "complete" ? "border-primary bg-primary/5" : ""}`}
+          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${presetID === "baseline" ? "border-primary bg-primary/5" : ""}`}
         >
           <input
             type="radio"
             name="assessment-preset"
-            value="complete"
-            checked={presetID === "complete"}
-            onChange={() => setPresetID("complete")}
+            value="baseline"
+            checked={presetID === "baseline"}
+            onChange={() => setPresetID("baseline")}
             className="mt-1 size-4 accent-primary"
           />
           <span>
-            <span className="font-medium">Complete website assessment</span>
+            <span className="font-medium">Public HTTPS check</span>
             <span className="mt-1 block text-muted-foreground text-sm">
-              All nine groups · 30-minute budget · detailed findings and fixes
+              Certificate, public homepage, response headers, and cookie attributes
             </span>
             <span className="mt-2 inline-block rounded-md bg-primary/10 px-2 py-1 text-primary text-xs">
-              Recommended starting point
+              Default · no sign-in required
             </span>
           </span>
         </label>
         <details className="rounded-xl border p-4">
-          <summary className="cursor-pointer font-medium text-sm">Or choose one focused test</summary>
+          <summary className="cursor-pointer font-medium text-sm">Other test options</summary>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {ASSESSMENT_PRESETS.filter((item) => item.id !== "complete").map((item) => (
+            {ASSESSMENT_PRESETS.filter((item) => item.id !== "baseline").map((item) => (
               <label
                 key={item.id}
                 className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 ${presetID === item.id ? "border-primary bg-primary/5" : ""}`}

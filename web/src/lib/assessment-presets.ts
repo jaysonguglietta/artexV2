@@ -10,12 +10,12 @@ export interface AssessmentPreset {
 export const FOCUSED_PRESETS: AssessmentPreset[] = [
   {
     id: "baseline",
-    name: "Quick website check",
-    description: "A quick first look at the homepage and its public security settings.",
+    name: "Public HTTPS check",
+    description: "Check the certificate, public homepage, headers, and cookie attributes without signing in.",
     minutes: 10,
     requests: 12,
     checks: [
-      "Verify HTTPS, record the homepage status and redirect destination without leaving the origin, inspect primary response headers and redacted cookie attributes, and inspect at most five ordinary public links.",
+      "Verify the TLS certificate chain, hostname and validity dates, record the homepage status and redirect destination without leaving the origin, inspect primary response headers and redacted cookie attributes, and inspect at most five ordinary public links.",
     ],
   },
   {

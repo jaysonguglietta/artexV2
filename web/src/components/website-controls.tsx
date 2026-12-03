@@ -26,18 +26,24 @@ export function WebsiteControls({
   target,
   website,
   editable,
+  publicHTTPS = false,
   onChanged,
 }: {
   taskId: string;
   target: string;
   website?: ManagedWebsiteStatus | null;
   editable: boolean;
+  publicHTTPS?: boolean;
   onChanged: () => Promise<void>;
 }) {
+  const anonymous = publicHTTPS ? true : (website?.public_https ?? false);
+  const budgetCap = anonymous ? 12 : 200;
   const [url, setURL] = React.useState(website?.target || target);
   const [review, setReview] = React.useState<{ target: string; ips: string[] } | null>(null);
   const [approved, setApproved] = React.useState(false);
-  const [budget, setBudget] = React.useState(String(website?.max_requests || 100));
+  const [budget, setBudget] = React.useState(
+    String(Math.min(website?.max_requests ?? (anonymous ? 12 : 100), budgetCap)),
+  );
   const [interval, setInterval] = React.useState(String((website?.interval_ms || 1000) / 1000));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -45,8 +51,10 @@ export function WebsiteControls({
   const [accountName, setAccountName] = React.useState("");
   const [accountKind, setAccountKind] = React.useState<"basic" | "bearer" | "cookie">("basic");
   const [username, setUsername] = React.useState("");
+  const [signInPath, setSignInPath] = React.useState("");
   const [secret, setSecret] = React.useState("");
   const [removeID, setRemoveID] = React.useState<string | null>(null);
+  const [refreshID, setRefreshID] = React.useState<string | null>(null);
   const remaining = website ? Math.max(0, website.max_requests - website.used) : 0;
   React.useEffect(() => {
     if (!url && target) setURL(target);
@@ -69,6 +77,8 @@ export function WebsiteControls({
       setSecret("");
       setUsername("");
       setAccountName("");
+      setRefreshID(null);
+      setSignInPath("");
       setReview(null);
       setApproved(false);
       setNotice(
@@ -79,7 +89,11 @@ export function WebsiteControls({
               ? "Target access revoked. Managed tools are blocked."
               : input.action === "account_add"
                 ? "Test account saved. Its secret will never be returned to this form or the model."
-                : "Test account removed."),
+                : input.action === "account_refresh"
+                  ? "Test credential replaced."
+                  : input.action === "clear_stop"
+                    ? "Request stop cleared. Start the assessment when ready."
+                    : "Test account removed."),
       );
       await onChanged();
     } catch (err) {
@@ -106,8 +120,15 @@ export function WebsiteControls({
     const max = Number(budget);
     const seconds = Number(interval);
     if (!review || !approved) return;
-    if (!Number.isInteger(max) || max < 1 || max > 200 || !Number.isInteger(seconds) || seconds < 1 || seconds > 60) {
-      setError("Use a budget of 1–200 attempts and a whole-number interval of 1–60 seconds.");
+    if (
+      !Number.isInteger(max) ||
+      max < 1 ||
+      max > budgetCap ||
+      !Number.isInteger(seconds) ||
+      seconds < 1 ||
+      seconds > 60
+    ) {
+      setError(`Use a budget of 1–${budgetCap} attempts and a whole-number interval of 1–60 seconds.`);
       return;
     }
     await mutate({
@@ -163,8 +184,8 @@ export function WebsiteControls({
       )}
       {website?.approved && remaining === 0 && (
         <p role="status" className="text-amber-700 text-sm dark:text-amber-400">
-          The enforced budget is exhausted. Increase it up to 200 while paused, or create a new assessment. Restarting
-          does not reset usage.
+          The enforced budget is exhausted. Increase it up to {budgetCap} while paused, or create a new assessment.
+          Restarting does not reset usage.
         </p>
       )}
       <details open={!website?.approved} className="rounded-lg border p-4">
@@ -198,7 +219,7 @@ export function WebsiteControls({
                 id={`budget-${taskId}`}
                 type="number"
                 min={1}
-                max={200}
+                max={budgetCap}
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
                 disabled={busy || !editable}
@@ -269,7 +290,12 @@ export function WebsiteControls({
           )}
         </div>
       </details>
-      {website && (
+      {anonymous && (
+        <p className="text-muted-foreground text-sm">
+          Public HTTPS uses anonymous requests and allows up to 12 attempts.
+        </p>
+      )}
+      {website && !anonymous && (
         <details
           className="rounded-lg border p-4"
           onToggle={(event) => {
@@ -280,15 +306,17 @@ export function WebsiteControls({
           }}
         >
           <summary className="cursor-pointer font-medium text-sm">
-            Dedicated test accounts ({website.accounts.length}/2)
+            Optional · Dedicated test accounts ({website.accounts.length}/2)
+            {website.accounts.some((account) => account.credential_status === "sign_in_again") && " · Sign in again"}
+            {website.accounts.some((account) => account.credential_status === "rejected") && " · Credential rejected"}
           </summary>
           <div className="mt-4 grid gap-4">
             <div className="flex items-start gap-2 text-muted-foreground text-sm">
               <LockKeyholeIcon className="mt-0.5 size-4 shrink-0" />
               <p>
-                Use dedicated accounts containing test data only. Secrets are encrypted in broker storage, never read
-                back, and attached only to this exact origin. Up to two accounts support role comparisons. Form-login
-                automation is not included.
+                Public HTTPS checks need no account. For other tests, use dedicated accounts containing test data only.
+                Secrets are encrypted in broker storage, never read back, and attached only to this exact origin. Up to
+                two accounts support role comparisons. Form-login automation is not included.
               </p>
             </div>
             {website.accounts.map((account) => (
@@ -301,22 +329,45 @@ export function WebsiteControls({
                       : account.kind === "bearer"
                         ? "Bearer token"
                         : "Session cookie"}{" "}
-                    · secret stored
+                    ·{" "}
+                    {account.credential_status === "sign_in_again"
+                      ? "Sign in again"
+                      : account.credential_status === "rejected"
+                        ? "Credential rejected"
+                        : "Secret stored"}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-label={`Remove test account ${account.name}`}
-                  disabled={busy || !editable}
-                  onClick={() => setRemoveID(account.id)}
-                >
-                  Remove
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !editable || !website.approved}
+                    onClick={() => {
+                      setRefreshID(account.id);
+                      setSignInPath(account.sign_in_path ?? "");
+                      setAccountName(account.name);
+                      setAccountKind(account.kind);
+                      setUsername("");
+                      setSecret("");
+                    }}
+                  >
+                    Refresh credential
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Remove test account ${account.name}`}
+                    disabled={busy || !editable}
+                    onClick={() => setRemoveID(account.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
               </div>
             ))}
-            {website.accounts.length < 2 && (
+            {(refreshID || website.accounts.length < 2) && (
               <div className="grid gap-3 border-t pt-4">
                 <div className="grid gap-2">
                   <Label htmlFor={`account-name-${taskId}`}>Account label</Label>
@@ -326,7 +377,7 @@ export function WebsiteControls({
                     onChange={(e) => setAccountName(e.target.value)}
                     placeholder="Read-only tester"
                     maxLength={64}
-                    disabled={busy || !editable}
+                    disabled={busy || !editable || !!refreshID}
                   />
                 </div>
                 <div className="grid gap-2">
@@ -340,7 +391,7 @@ export function WebsiteControls({
                       setSecret("");
                       setUsername("");
                     }}
-                    disabled={busy || !editable}
+                    disabled={busy || !editable || !!refreshID}
                   >
                     <option value="basic">HTTP Basic username & password</option>
                     <option value="bearer">Bearer access token</option>
@@ -376,6 +427,22 @@ export function WebsiteControls({
                     disabled={busy || !editable}
                   />
                 </div>
+                {accountKind === "cookie" && (
+                  <div className="grid gap-2">
+                    <Label htmlFor={`sign-in-path-${taskId}`}>Sign-in path (optional)</Label>
+                    <Input
+                      id={`sign-in-path-${taskId}`}
+                      placeholder="/login"
+                      value={signInPath}
+                      onChange={(e) => setSignInPath(e.target.value)}
+                      disabled={busy || !editable}
+                      maxLength={512}
+                    />
+                    <p className="text-muted-foreground text-xs">
+                      ARTEX shows Sign in again when the site redirects this account here.
+                    </p>
+                  </div>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -389,24 +456,58 @@ export function WebsiteControls({
                   }
                   onClick={() =>
                     void mutate({
-                      action: "account_add",
+                      action: refreshID ? "account_refresh" : "account_add",
+                      account_id: refreshID ?? undefined,
                       account: {
                         name: accountName.trim(),
                         kind: accountKind,
                         username: accountKind === "basic" ? username : undefined,
                         secret,
+                        sign_in_path: accountKind === "cookie" ? signInPath.trim() || undefined : undefined,
                       },
                     })
                   }
                 >
                   <UsersIcon />
-                  Save dedicated test account
+                  {refreshID ? "Save replacement credential" : "Save dedicated test account"}
                 </Button>
+                {refreshID && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setRefreshID(null);
+                      setSignInPath("");
+                      setAccountName("");
+                      setUsername("");
+                      setSecret("");
+                    }}
+                  >
+                    Cancel refresh
+                  </Button>
+                )}
               </div>
             )}
           </div>
         </details>
       )}
+      {website?.stop_status ? (
+        <div className="grid gap-2 rounded-lg border p-3 text-sm" role="status">
+          <p>
+            Website requests stopped after HTTP {website.stop_status}. Check that the site has recovered, then pause the
+            assessment before clearing the stop.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !editable || !website.approved}
+            onClick={() => void mutate({ action: "clear_stop" })}
+          >
+            Clear request stop
+          </Button>
+        </div>
+      ) : null}
       {error && (
         <p role="alert" className="break-words text-destructive text-sm">
           {error}

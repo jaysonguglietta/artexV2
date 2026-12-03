@@ -76,7 +76,7 @@ describe("graphical website controls", () => {
         onChanged={vi.fn().mockResolvedValue(undefined)}
       />,
     );
-    fireEvent.click(screen.getByText("Dedicated test accounts (0/2)"));
+    fireEvent.click(screen.getByText("Optional · Dedicated test accounts (0/2)"));
     fireEvent.change(screen.getByLabelText("Account label"), { target: { value: "Reader" } });
     fireEvent.change(screen.getByLabelText("Test username"), { target: { value: "fixture-user" } });
     fireEvent.change(screen.getByLabelText("Test password"), { target: { value: "fixture-only-password" } });

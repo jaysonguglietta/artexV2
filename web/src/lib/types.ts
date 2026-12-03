@@ -1618,21 +1618,35 @@ export interface InterceptExecution {
 }
 
 export interface ManagedWebsiteStatus {
+  public_https?: boolean;
+  stop_status?: number;
   target: string;
   ips: string[];
   approved: boolean;
   max_requests: number;
   interval_ms: number;
   used: number;
-  accounts: { id: string; name: string; kind: "basic" | "bearer" | "cookie" }[];
+  accounts: {
+    id: string;
+    name: string;
+    kind: "basic" | "bearer" | "cookie";
+    sign_in_path?: string;
+    credential_status?: "rejected" | "sign_in_again";
+  }[];
 }
 export interface WebsiteControlInput {
-  action: "approve" | "revoke" | "account_add" | "account_delete";
+  action: "approve" | "revoke" | "account_add" | "account_delete" | "account_refresh" | "clear_stop";
   target?: string;
   ips?: string[];
   max_requests?: number;
   interval_ms?: number;
   authorized?: boolean;
-  account?: { name: string; kind: "basic" | "bearer" | "cookie"; username?: string; secret: string };
+  account?: {
+    name: string;
+    kind: "basic" | "bearer" | "cookie";
+    username?: string;
+    secret: string;
+    sign_in_path?: string;
+  };
   account_id?: string;
 }

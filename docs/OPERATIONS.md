@@ -5,6 +5,10 @@ boundary. Agent and MCP execution are disabled until explicitly enabled in an
 isolated assessment VM. This guide describes functionality, not an authorization
 to test a target.
 
+## Local readiness
+
+Run the [local self-check](LOCAL-SELF-CHECK.md) from **Tasks** after upgrading ARTEX or changing the pinned worker image. The version notice clears after a fully passing run. No assessment or model provider is needed.
+
 ## Approval records
 
 The global approval history, task intercept-approval view, and conversation

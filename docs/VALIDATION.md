@@ -6,6 +6,20 @@ IDs and hosted runs below are historical checkpoints for their exact source;
 they do not establish results for the current storage/toolchain/release edits.
 No local pass implies hosted CI, real OIDC or production publication passed.
 
+## Local managed website controls and self-check
+
+The local `managed-controls.12` installation on Colima passed all 15 checks
+using disposable fixtures. The worker check exercised allowed and blocked TCP
+connections, management deny precedence, and UDP/TCP resolver isolation. Chrome
+verified the legitimate ARTEX version change notice and a synthetic worker-only
+change. A new fully passing run cleared the notice. Earlier local verification
+deliberately blocked UDP DNS in a disposable worker and confirmed the failed run
+preserved the previous pass. No external target or public resolver was contacted.
+
+These are local checks for the managed website changes. The hosted verification
+records below describe their identified source revisions. For current self-check
+coverage and operator steps, see [local self-check](LOCAL-SELF-CHECK.md).
+
 ## Current jq/util-linux change — native verification passed
 
 The authorized upgrade now installs genuine jq **1.8.2** and util-linux **2.42.4**

@@ -203,3 +203,92 @@ func TestManagedRuntimeRejectsRawExecutionAndUntrustedConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestWebsiteThrottleRefreshAndPurgeSurviveRestart(t *testing.T) {
+	b := websiteBrokerFixture(t)
+	approveWebsiteFixture(t, b)
+	control := func(action, id string, account *WebsiteAccount) *WebsiteStatus {
+		t.Helper()
+		status, err := b.websiteControl(WebsiteControl{Session: "task-1", Action: action, AccountID: id, Account: account})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status
+	}
+	status := control("account_add", "", &WebsiteAccount{Name: "Reader", Kind: "cookie", Secret: "session=initial"})
+	id := status.Accounts[0].ID
+	if _, err := b.reserveWebsite(t.Context(), "task-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.stopWebsite("task-1", 429); err != nil {
+		t.Fatal(err)
+	}
+	control("account_refresh", id, &WebsiteAccount{Secret: "session=replacement"})
+	dir := filepath.Dir(b.web.path)
+	if err := b.openWebsiteStore(dir); err != nil {
+		t.Fatal(err)
+	}
+	policy, _ := b.websitePolicy("task-1")
+	if policy.Accounts[0].ID != id || policy.Accounts[0].Secret != "session=replacement" || policy.StopStatus != 429 {
+		t.Fatal("refresh or stop was not persisted")
+	}
+	if _, err := b.reserveWebsite(t.Context(), "task-1"); err == nil || !strings.Contains(err.Error(), "429") {
+		t.Fatal("throttle stop did not block dispatch", err)
+	}
+	if status := control("clear_stop", "", nil); status.Used != 1 || status.StopStatus != 0 {
+		t.Fatal("clearing the stop changed the budget or did not clear the stop")
+	}
+	control("purge_credentials", "", nil)
+	if err := b.openWebsiteStore(dir); err != nil {
+		t.Fatal(err)
+	}
+	policy, _ = b.websitePolicy("task-1")
+	if policy.Approved || len(policy.Accounts) != 0 {
+		t.Fatal("deleted task retained active access or credentials")
+	}
+}
+
+func TestPublicHTTPSPolicyCapsAttemptsAndRejectsSavedAccount(t *testing.T) {
+	b := websiteBrokerFixture(t)
+	approveWebsiteFixture(t, b)
+	status, err := b.websiteControl(WebsiteControl{Session: "task-1", Action: "account_add", Account: &WebsiteAccount{
+		Name: "Fixture account", Kind: "bearer", Secret: "synthetic-only",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := status.Accounts[0].ID
+	approval := WebsiteControl{Session: "task-1", Action: "approve", Target: status.Target, IPs: status.IPs, MaxRequests: 12, IntervalMS: 1000, PublicHTTPS: true}
+	status, err = b.websiteControl(approval)
+	if err != nil || !status.PublicHTTPS || len(status.Accounts) != 0 {
+		t.Fatal("public approval did not hide saved accounts", err)
+	}
+	approval.PublicHTTPS = false
+	approval.MaxRequests = 13
+	if _, err := b.websiteControl(approval); err == nil {
+		t.Fatal("reapproval raised the public cap")
+	}
+	policy, _ := b.websitePolicy("task-1")
+	if len(policy.Accounts) != 1 {
+		t.Fatal("fixture must retain a saved account")
+	}
+	if err := ValidateWebsiteRequest(json.RawMessage(`{"account_id":"`+id+`"}`), policy); err == nil {
+		t.Fatal("public policy accepted a saved account")
+	}
+	if err := ValidateWebsiteRequest(json.RawMessage(`{}`), policy); err != nil {
+		t.Fatal(err)
+	}
+	// Seed usage immediately before the boundary to avoid real pacing delays.
+	policy.Used = 11
+	policy.NextAt = 0
+	b.web.policies["task-1"] = policy
+	if reserved, err := b.reserveWebsite(t.Context(), "task-1"); err != nil || reserved.Used != 12 || len(reserved.Accounts) != 0 {
+		t.Fatal("twelfth attempt was not reserved", err)
+	}
+	if err := b.openWebsiteStore(filepath.Dir(b.web.path)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.reserveWebsite(t.Context(), "task-1"); err == nil || !strings.Contains(err.Error(), "budget exhausted") {
+		t.Fatal("thirteenth attempt was not blocked after reload", err)
+	}
+}

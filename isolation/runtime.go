@@ -123,7 +123,7 @@ func (r *Runtime) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 			response.Error = "trusted managed website configuration is required"
 			return
 		}
-		response.Result, _ = runWebsiteRequest(request.Context(), req.Input, *req.Website)
+		response.Result, _ = runWebsiteRequestWithRoots(request.Context(), req.Input, *req.Website, nil, &response)
 		return
 	}
 	if os.Getenv("WORKER_WEB_ONLY") == "1" {

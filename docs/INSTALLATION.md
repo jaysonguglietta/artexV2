@@ -160,9 +160,10 @@ sh scripts/setup-workers.sh
 
 Setup records the worker image ID and Docker socket group in `.env.workers` and
 creates a private `.secrets/worker-policy.json`. The example policy is **not**
-authorization for any real network. Create a task without starting execution,
-note its numeric ID, and configure only your authorized destination CIDRs under
-`task-<ID>`. Retain management/host deny rules; deny rules override allow rules.
+authorization for any real network. Managed public HTTPS sites use graphical
+review and approval in the task Overview. For deliberately configured legacy
+tasks, add exact authorized CIDRs under `task-<ID>`. Retain management and host
+deny rules, which take precedence.
 See the worker guide for private target networks, DNS and non-task scopes. Do not
 substitute `0.0.0.0/0` to make an error disappear.
 
@@ -184,11 +185,12 @@ docker compose --env-file .env --env-file .env.workers \
   -f docker-compose.yml -f compose.workers.yml restart worker-broker
 ```
 
-Verify with a small assessment against an explicitly authorized test target, then
-check task output. A denied destination must remain denied. The UI/database path
-was verified on Mac for this review; a fresh full worker build and scan were not
-repeated. Existing worker validation evidence is described in
-[Validation](VALIDATION.md), not implied by this guide.
+Sign in and choose **Tasks → Run local self-check**. The check uses disposable
+fixtures to verify the broker, worker firewall, request limits, and DNS
+isolation without starting an assessment or contacting a target. The page
+records the last successful run and prompts you to rerun after an ARTEX or
+worker image change. See [local self-check](LOCAL-SELF-CHECK.md) for results
+and troubleshooting.
 
 ## 6. Stop, restart, back up and update
 

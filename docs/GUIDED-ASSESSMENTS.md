@@ -1,19 +1,21 @@
 # Guided website assessments
 
-Choose **Tasks → New assessment → Website check**. Enter the website address,
+Choose **Tasks → New assessment → Website tests**. Enter the website address,
 choose an AI provider, confirm that you own the target or have permission, and
 choose **Save and review setup**. The assessment is saved **paused** with a
-15-minute budget. Saving does not call a model or run assessment tools.
+10-minute budget for the default Public HTTPS check. Saving does not call a model or run assessment tools.
 
-Choose a focused test pack or the complete limited assessment. The packs cover TLS, headers, cookies, public information disclosure and related low-volume checks. They exclude destructive exploitation, credential attacks, state-changing forms, uploads and third-party hosts.
+Public HTTPS is selected by default and uses only anonymous requests. Expand **Other test options** to choose a focused test or the complete assessment. The packs cover TLS, headers, cookies, public information disclosure and related low-volume checks. They exclude destructive exploitation, credential attacks, state-changing forms, uploads and third-party hosts.
+
+To check local readiness before creating a task, run the [local self-check](LOCAL-SELF-CHECK.md) from **Tasks**.
 
 ## Setup and start
 
 The assessment **Overview** contains its setup checklist. **Check setup** checks broker connectivity and saved target approval; it does not connect to the website or validate provider billing.
 
-Under **Website access & request limits**, choose **Resolve and review server addresses**, review the exact target and public IPv4 addresses, confirm authorization, and approve. DNS resolution does not connect to the target. Set a total budget (1–200 attempts) and spacing (1–60 seconds); defaults are 100 attempts and one second. Requests are pinned to the reviewed origin, port and path subtree.
+Under **Website access & request limits**, choose **Resolve and review server addresses**, review the exact target and public IPv4 addresses, confirm authorization, and approve. DNS resolution does not connect to the target. Set a request budget and spacing of 1–60 seconds. Public HTTPS defaults to 12 attempts and has a hard ceiling of 12. Other plans default to 100 and allow up to 200. The default spacing is one second. Requests are pinned to the reviewed origin, port and path subtree.
 
-Optionally add up to two **Dedicated test accounts**, using HTTP Basic, a bearer token or an existing session cookie. The encrypted secrets are never returned to the form or model. Only test data is authorized. Automated form login is not included.
+Public HTTPS needs no credentials. Other plans can add up to two accounts under **Optional · Dedicated test accounts**, using HTTP Basic, a bearer token or an existing session cookie. The encrypted secrets are never returned to the form or model. Only test data is authorized. Automated form login is not included.
 
 Choose **Start assessment** when ready. Provider usage may incur charges. Managed tests use only the constrained WebsiteRequest tool, with broker-enforced spacing and persistent shared budgets. Raw shell, browser, custom and MCP execution are blocked for managed tasks. Legacy policy-file tasks retain their previous capabilities and have no managed rate guarantee.
 

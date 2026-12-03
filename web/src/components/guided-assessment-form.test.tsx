@@ -31,7 +31,7 @@ describe("guided assessment form", () => {
     fireEvent.change(screen.getByLabelText("Which website would you like to check?"), {
       target: { value: "https://example.com:5001/" },
     });
-    fireEvent.click(screen.getByText("Or choose one focused test"));
+    fireEvent.click(screen.getByText("Other test options"));
     fireEvent.click(screen.getByRole("radio", { name: /SSL & certificates/ }));
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save and review setup" }));
@@ -61,7 +61,8 @@ describe("guided assessment form", () => {
     fireEvent.click(submit);
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0][0].description).toContain("Do not brute-force");
-    expect(save.mock.calls[0][0].name).toBe("example.com — Complete website assessment");
+    expect(save.mock.calls[0][0].description).toContain("Use anonymous requests only");
+    expect(save.mock.calls[0][0].name).toBe("example.com — Public HTTPS check");
     expect(save.mock.calls[0][1]).toBe(1);
   });
 

@@ -8,6 +8,13 @@ The upstream ARTEX project's per-version release history (0.3.x and earlier) and
 
 ## [Unreleased]
 
+### Managed website setup and local verification
+
+- Default new website assessments to **Public HTTPS** with an enforced 12-attempt ceiling and anonymous requests. Keep other test options and their optional accounts available separately.
+- Stop managed website requests after HTTP 429 or 503. Add manual credential refresh, account-specific sign-in notices, and credential cleanup on assessment deletion.
+- Add **Run local self-check** with 15 results from disposable application and Docker fixtures. Verify request policies, firewall restrictions, management deny precedence, and UDP/TCP resolver isolation.
+- Save the last fully passing run with its time, ARTEX version, and pinned worker image ID. Failed or incomplete runs preserve it. Show a rerun notice when either component changes.
+
 ### Localization (i18n)
 
 - **Server console logs and the startup banner are now always English,** regardless of the display language, and a test fails if a non-ASCII message enters a log call. Runtime values such as model-written text and target names are printed as they are.

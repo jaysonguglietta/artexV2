@@ -73,6 +73,7 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
   const ready =
     readiness?.worker === "connected" &&
     !!readiness.website?.approved &&
+    !readiness.website.stop_status &&
     readiness.website.used < readiness.website.max_requests;
   const stateTitle = !task
     ? "Checking assessment setup"
@@ -134,6 +135,7 @@ export function AssessmentSetup({ taskId, onOpenSessions }: { taskId: string; on
           <WebsiteControls
             key={taskId}
             taskId={taskId}
+            publicHTTPS={/^ARTEX_TEST_PLAN_V1: \{[^\n]*"preset":"baseline"/m.test(task.description)}
             target={target}
             website={readiness.website}
             editable={!!task.paused || !!terminal}

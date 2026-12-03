@@ -12,6 +12,7 @@ assessment VM and test only authorized targets.
 |---|---|
 | Understand features and architecture | [Project overview](../README.md) and [system architecture](../README.md#system-architecture) |
 | Enter a URL and choose a ready-made website test | [Website test library](WEBSITE-TEST-LIBRARY.md) |
+| Verify local worker and application controls | [Local self-check](LOCAL-SELF-CHECK.md) |
 | Review the guided setup workflow | [Guided website checks](GUIDED-ASSESSMENTS.md) |
 | Install on macOS/Linux and complete first run | [Installation guide](INSTALLATION.md) |
 | Start the local UI and database | [Secure local deployment](SECURE-DEPLOYMENT.md) |

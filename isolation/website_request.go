@@ -87,6 +87,9 @@ func parseWebsiteRequest(raw json.RawMessage, policy WebsitePolicy) (WebsiteRequ
 		}
 	}
 	if input.AccountID != "" {
+		if policy.PublicHTTPS {
+			return input, nil, errors.New("Public HTTPS requests must be anonymous")
+		}
 		found := false
 		for _, account := range policy.Accounts {
 			if account.ID == input.AccountID {
@@ -163,10 +166,13 @@ func runWebsiteRequest(ctx context.Context, raw json.RawMessage, policy WebsiteP
 
 // Root injection is internal and used only by local TLS fixture tests. Production
 // always supplies nil and retains the system trust store.
-func runWebsiteRequestWithRoots(ctx context.Context, raw json.RawMessage, policy WebsitePolicy, roots *x509.CertPool) (actool.Result, error) {
+func runWebsiteRequestWithRoots(ctx context.Context, raw json.RawMessage, policy WebsitePolicy, roots *x509.CertPool, metadata ...*Response) (actool.Result, error) {
 	input, target, err := parseWebsiteRequest(raw, policy)
 	if err != nil {
 		return actool.Errorf(err.Error()), nil
+	}
+	if policy.PublicHTTPS {
+		policy.Accounts = nil
 	}
 	secrets := websiteSecrets(policy.Accounts)
 	output := func(value any) (actool.Result, error) {
@@ -256,6 +262,20 @@ func runWebsiteRequestWithRoots(ctx context.Context, raw json.RawMessage, policy
 		return output(map[string]any{"url": target.String(), "method": input.Method, "utc": started, "error": err.Error(), "request_number": policy.Used, "network_attempted": true})
 	}
 	defer response.Body.Close()
+	if len(metadata) > 0 {
+		result := metadata[0]
+		if response.StatusCode == 429 || response.StatusCode == 503 {
+			result.WebsiteStopStatus = response.StatusCode
+		}
+		for _, account := range policy.Accounts {
+			if account.ID != input.AccountID {
+				continue
+			}
+			result.WebsiteAccountID = account.ID
+			result.WebsiteCredentialStatus = credentialStatus(response, target, account)
+			break
+		}
+	}
 	headers := map[string][]string{}
 	for name, values := range response.Header {
 		lower := strings.ToLower(name)
@@ -308,4 +328,25 @@ func scrubWebsiteTree(value any, secrets []string) any {
 	default:
 		return value
 	}
+}
+
+func credentialStatus(response *http.Response, target *url.URL, account WebsiteAccount) string {
+	if response.StatusCode == http.StatusUnauthorized {
+		return "rejected"
+	}
+	switch response.StatusCode {
+	case 301, 302, 303, 307, 308:
+	default:
+		return ""
+	}
+	location := response.Header.Get("Location")
+	if account.Kind != "cookie" || account.SignInPath == "" || location == "" {
+		return ""
+	}
+	u, err := target.Parse(location)
+	if err == nil && u.User == nil && u.Scheme == target.Scheme &&
+		strings.EqualFold(u.Host, target.Host) && u.EscapedPath() == account.SignInPath {
+		return "sign_in_again"
+	}
+	return ""
 }

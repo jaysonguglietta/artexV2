@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -218,6 +219,7 @@ type DeleteTaskResult struct {
 // Manager owns the PostgreSQL data source (asset graph + every task's exploration
 // graph + config) and the in-memory set of task handles.
 type Manager struct {
+	websiteSettingsMu       sync.Mutex
 	storageHoldMu           sync.RWMutex
 	storageStateMu          sync.Mutex
 	storageMaintenanceError string
@@ -1451,6 +1453,8 @@ func (m *Manager) SetTaskStatus(id, status string) error {
 // staged while PostgreSQL excludes asset/anchor writers. Both are restored on a
 // database failure and purged only after its commit.
 func (m *Manager) DeleteTask(id string, opts DeleteTaskOptions) (DeleteTaskResult, error) {
+	m.websiteSettingsMu.Lock()
+	defer m.websiteSettingsMu.Unlock()
 	m.storageHoldMu.RLock()
 	defer m.storageHoldMu.RUnlock()
 	if err := m.checkEvidenceHold(); err != nil {
@@ -1501,6 +1505,16 @@ func (m *Manager) DeleteTask(id string, opts DeleteTaskOptions) (DeleteTaskResul
 		}
 	}
 
+	if isolation.Configured() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		_, cleanupErr := isolation.WebsiteControlCall(ctx, isolation.WebsiteControl{
+			Session: "task-" + strconv.FormatInt(n, 10), Action: "purge_credentials",
+		})
+		cancel()
+		if cleanupErr != nil {
+			return result, rollbackTaskDelete(fmt.Errorf("website credential cleanup: %w", cleanupErr), nil, fileStage)
+		}
+	}
 	dbResult, err := m.pg.DeleteTaskCascadePrepared(
 		n, opts.DeleteAssets, opts.DeleteFindings, opts.DeleteLLMRecords, prepare,
 	)

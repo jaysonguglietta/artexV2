@@ -33,10 +33,16 @@ func (b *Broker) serveReadiness(w http.ResponseWriter, r *http.Request) {
 		approved = policy.Approved
 		status = websiteStatus(policy)
 	}
-	_ = json.NewEncoder(w).Encode(Response{PolicyApproved: approved, Website: status})
+	_ = json.NewEncoder(w).Encode(Response{PolicyApproved: approved, Website: status, WorkerImageID: b.Image})
 }
 
 func InspectPolicy(ctx context.Context, session string) (bool, *WebsiteStatus, error) {
 	out, err := brokerCall(ctx, Request{Session: session}, "/v1/readiness", brokerLeaseClient)
 	return out.PolicyApproved, out.Website, err
+}
+
+// ConfiguredWorkerImage reports the broker's pinned worker image without running a worker.
+func ConfiguredWorkerImage(ctx context.Context) (string, error) {
+	out, err := brokerCall(ctx, Request{}, "/v1/readiness", brokerLeaseClient)
+	return out.WorkerImageID, err
 }

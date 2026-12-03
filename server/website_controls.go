@@ -68,7 +68,24 @@ func (s *Server) resolveWebsite(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"target": target, "ips": ips})
 }
+func isPublicHTTPSPlan(description string) bool {
+	for _, line := range strings.Split(description, "\n") {
+		raw, ok := strings.CutPrefix(line, "ARTEX_TEST_PLAN_V1: ")
+		if !ok {
+			continue
+		}
+		var plan struct {
+			Version int    `json:"version"`
+			Preset  string `json:"preset"`
+		}
+		return json.Unmarshal([]byte(raw), &plan) == nil && plan.Version == 1 && plan.Preset == "baseline"
+	}
+	return false
+}
+
 func (s *Server) websiteControl(w http.ResponseWriter, r *http.Request) {
+	s.m.websiteSettingsMu.Lock()
+	defer s.m.websiteSettingsMu.Unlock()
 	task, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
 		writeErr(w, 404, "Assessment not found")
@@ -99,7 +116,18 @@ func (s *Server) websiteControl(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
+	switch input.Action {
+	case "approve", "revoke", "account_add", "account_refresh", "account_delete", "clear_stop":
+	default:
+		writeErr(w, 400, "Unsupported website action")
+		return
+	}
+	publicHTTPS := isPublicHTTPSPlan(task.Description)
 	if input.Action == "approve" {
+		if publicHTTPS && input.MaxRequests > isolation.PublicHTTPSMaxRequests {
+			writeErr(w, 400, "Public HTTPS allows at most 12 attempts")
+			return
+		}
 		if !input.Authorized {
 			writeErr(w, 400, "Confirm ownership or authorization before approving this target")
 			return
@@ -117,7 +145,7 @@ func (s *Server) websiteControl(w http.ResponseWriter, r *http.Request) {
 		}
 		input.Target = target
 	}
-	result, err := isolation.WebsiteControlCall(ctx, isolation.WebsiteControl{Session: "task-" + task.ID, Action: input.Action, Target: input.Target, IPs: input.IPs, MaxRequests: input.MaxRequests, IntervalMS: input.IntervalMS, Account: input.Account, AccountID: input.AccountID})
+	result, err := isolation.WebsiteControlCall(ctx, isolation.WebsiteControl{PublicHTTPS: publicHTTPS, Session: "task-" + task.ID, Action: input.Action, Target: input.Target, IPs: input.IPs, MaxRequests: input.MaxRequests, IntervalMS: input.IntervalMS, Account: input.Account, AccountID: input.AccountID})
 	if err != nil {
 		writeErr(w, 409, err.Error())
 		return

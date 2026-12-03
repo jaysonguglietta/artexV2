@@ -240,10 +240,30 @@ function interceptPageQuery(page: number, size: number, filter: InterceptApprova
   return query.toString();
 }
 
+export type LocalSelfCheckVersions = {
+  artex_version: string;
+  worker_image_id?: string;
+};
+
+export type LocalSelfCheckPass = {
+  completed_at: string;
+  artex_version: string;
+  worker_image_id: string;
+};
+
 export const api = {
   // Backend application version, injected with ldflags in releases; defaults to dev.
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
 
+  localSelfCheckHistory: () =>
+    get<{ last_pass: LocalSelfCheckPass | null; current_versions: LocalSelfCheckVersions }>("/setup/self-check"),
+  localSelfCheck: () =>
+    post<{
+      checks: { name: string; passed: boolean; skipped?: boolean; detail: string }[];
+      last_pass?: LocalSelfCheckPass | null;
+      history_error?: string;
+      current_versions: LocalSelfCheckVersions;
+    }>("/setup/self-check"),
   setupReadiness: (task?: string) =>
     get<{
       worker: "connected" | "not_configured" | "unavailable";

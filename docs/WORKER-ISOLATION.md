@@ -168,6 +168,11 @@ may discard it. Broker restarts are not a substitute for an evidence backup.
 
 ## Validation
 
+**Tasks → Run local self-check** checks the configured worker with disposable
+containers and an internal Docker bridge. It verifies allowed and blocked TCP
+paths, management deny precedence, and approved resolver restrictions without
+contacting external hosts. See [local self-check](LOCAL-SELF-CHECK.md).
+
 Run `go test ./isolation ./guard`, the normal integration suite, and the synthetic
 Docker-VM test `python3 scripts/test-workers.py` after building both worker and
 broker images. The synthetic test temporarily assigns benchmark-only addresses

@@ -737,6 +737,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/setup/readiness", s.setupReadiness)
+	mux.HandleFunc("POST /api/setup/self-check", s.localSelfCheck)
+	mux.HandleFunc("GET /api/setup/self-check", s.localSelfCheckHistory)
 	mux.HandleFunc("POST /api/tasks/{id}/website/resolve", s.resolveWebsite)
 	mux.HandleFunc("POST /api/tasks/{id}/website", s.websiteControl)
 	mux.HandleFunc("GET /api/stats", s.stats)

@@ -1,9 +1,9 @@
 # Ready-made website tests
 
-Public HTTPS assessments now support [graphical target approval, dedicated test accounts and enforced request limits](MANAGED-WEBSITE-CONTROLS.md). Complete approval in Overview before starting.
+Managed website assessments use [graphical target approval and enforced request limits](MANAGED-WEBSITE-CONTROLS.md). Complete approval in Overview before starting.
 
 Open **Tasks → New assessment → Website tests**, enter a website URL, and leave
-**Complete website assessment** selected for all nine groups. You can enter a
+**Public HTTPS check** selected for a short anonymous check. Expand **Other test options** for the complete assessment or a different focused test. You can enter a
 custom HTTPS port such as `https://example.com:5001/`. The exact origin is the
 scope; other hosts, subdomains and ports are excluded. A non-root starting path
 also constrains the requested test to that path subtree.
@@ -13,7 +13,7 @@ also constrains the requested test to that path subtree.
 | Test | Purpose |
 | --- | --- |
 | Complete website assessment | All nine groups with a shared 30-minute / 100-request budget |
-| Quick website check | Homepage baseline and a few public links |
+| Public HTTPS check (default) | Anonymous certificate and homepage checks, response headers, cookie attributes, and a few public links. 10 minutes and at most 12 attempts. |
 | SSL & certificates | Chain trust, expiry, hostname and negotiated TLS |
 | Security headers | Browser protections and their applicability |
 | Cookies & sessions | Anonymous cookie flags, scope, caching and token exposure |
@@ -25,12 +25,12 @@ also constrains the requested test to that path subtree.
 
 Focused tests have their own bounded time/request budgets. These are prewritten
 assessment instructions executed by ARTEX's agents, not deterministic scanner
-plugins or a guarantee of exhaustive coverage. Request pacing and count budgets
-are instructions; the existing task engine enforces the time limit and the broker
-enforces its operator-owned IP destination rules. Assessments stay non-destructive
-and unauthenticated. They do not perform password guessing, account takeover,
+plugins or a guarantee of exhaustive coverage. The task engine enforces the time
+limit, and the managed broker enforces the approved origin, path, request budget
+and spacing. Public HTTPS always runs anonymously. Other plans can use optional
+dedicated accounts with test data for authorized read-only comparisons. They do not perform password guessing, account takeover,
 command execution, file uploads, state-changing submissions, directory brute
-force, customer-data retrieval, cross-account testing or denial of service.
+force, customer-data retrieval or denial of service.
 
 ## First-time setup and running
 
@@ -43,12 +43,12 @@ Daybreak enrollment and ARTEX API billing/configuration are separate checks.
 Confirm ownership/authorization, then choose **Save and review setup**. The task
 is saved paused; no model or scanner runs merely from saving. Its Overview checks
 the scanning service and target policy. Target approval remains an operator action
-outside model control: expand **How to finish setup**, copy the command, run it
-from the installation folder with the correct Docker context, review the resolved
-public IPv4 addresses and type `APPROVE`. The approval helper now accepts custom
-HTTPS ports. Its firewall policy is IP-based; hostname/path/port scope is also
-specified in the assessment instructions. It does not implement a port-specific
-firewall. Shared hosting/CDN and private-network targets require separate review.
+outside model control. In **Website access & request limits**, select **Resolve
+and review server addresses**, check the displayed IPv4 addresses, confirm scope,
+and select **Approve target and limits**. Managed requests stay on the approved
+HTTPS origin, port and path subtree. Shared hosting and CDN addresses require
+separate authorization. Private addresses are outside the graphical workflow.
+Use [Run local self-check](LOCAL-SELF-CHECK.md) to verify local controls without a target.
 
 Choose **Check setup**, then **Start assessment**. View **Execution details** to
 inspect actual work. The Overview calls out model errors and links to provider

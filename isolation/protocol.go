@@ -40,11 +40,16 @@ type Descriptor struct {
 	Schema      map[string]any `json:"schema"`
 }
 type Response struct {
-	Website          *WebsiteStatus    `json:"website,omitempty"`
-	PolicyApproved   bool              `json:"policy_approved,omitempty"`
-	SnapshotComplete bool              `json:"snapshot_complete"`
-	Result           actool.Result     `json:"result"`
-	Tools            []Descriptor      `json:"tools,omitempty"`
-	Files            map[string][]byte `json:"files,omitempty"`
-	Error            string            `json:"error,omitempty"`
+	WorkerImageID           string             `json:"worker_image_id,omitempty"`
+	WorkerChecks            []LocalCheckResult `json:"worker_checks,omitempty"`
+	WebsiteAccountID        string             `json:"website_account_id,omitempty"`
+	WebsiteCredentialStatus string             `json:"website_credential_status,omitempty"`
+	WebsiteStopStatus       int                `json:"website_stop_status,omitempty"`
+	Website                 *WebsiteStatus     `json:"website,omitempty"`
+	PolicyApproved          bool               `json:"policy_approved,omitempty"`
+	SnapshotComplete        bool               `json:"snapshot_complete"`
+	Result                  actool.Result      `json:"result"`
+	Tools                   []Descriptor       `json:"tools,omitempty"`
+	Files                   map[string][]byte  `json:"files,omitempty"`
+	Error                   string             `json:"error,omitempty"`
 }

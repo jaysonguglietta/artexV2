@@ -48,6 +48,7 @@ import { useTranslations } from "use-intl";
 
 import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-editor";
 import { GuidedAssessmentForm } from "@/components/guided-assessment-form";
+import { LocalSelfCheck } from "@/components/local-self-check";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
@@ -919,6 +920,7 @@ export default function TasksPage() {
                 onChanged={refreshCategoriesAndTasks}
                 onTaskMoved={applyTaskCategoryMove}
               />
+              <LocalSelfCheck />
               <CreateTaskSheet
                 tasks={tasks}
                 categories={categories}
